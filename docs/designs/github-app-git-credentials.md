@@ -1189,7 +1189,9 @@ environment: its base URL variable, Codex's gateway auth request or configured
 base, the base URL an OpenCode or Kilo configuration names for that provider,
 else the provider's default. Every variable holding the key must agree on that
 one origin, so a token-only pair beside a gateway URL the launch names is
-slotted at the gateway. The
+slotted at the gateway. Pairs that share one key, as when a single gateway
+serves every OpenCode provider, are the exception: each is slotted at its own
+provider's endpoint and has its own placeholder. The
 launch carries the real key and, beside it, the variables that carry the
 placeholder instead (Codex's auth request among them); the driver asks the
 pod's shim for `provider` after the bind and applies them only when it reports
