@@ -1,6 +1,8 @@
 # The changes a Layer build adds to an upstream release, applied in this order.
 # <branch>                       <upstream pull request number, or - before there is one>
 layer/tooling                    -
-feat/github-read-only-agents     -
-fix/large-repo-checkout          -
-feat/source-cache-review-repos   -
+feat/github-read-only-agents     5367
+fix/large-repo-checkout          5366
+feat/source-cache-review-repos   5364
+feat/gcp-kms-secret-cipher       5360
+feat/agent-sandbox-pools         5365

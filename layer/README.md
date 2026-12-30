@@ -3,10 +3,12 @@
 An upstream release plus the few changes we need before upstream has them.
 
 ```text
-upstream v2.24.0 ──┬─ layer/tooling ───────────────┐
-                   ├─ feat/github-read-only-agents ┼─► layer/v2.24.0 ─► tag v2.24.0-layer.1 ─► images
-                   ├─ fix/large-repo-checkout ─────┤
-                   └─ feat/source-cache-review-repos ┘
+upstream v2.24.0 ──┬─ layer/tooling ──────────────────┐
+                   ├─ feat/github-read-only-agents ───┼─► layer/v2.24.0 ─► tag v2.24.0-layer.1 ─► images
+                   ├─ fix/large-repo-checkout ────────┤
+                   ├─ feat/source-cache-review-repos ─┤
+                   ├─ feat/gcp-kms-secret-cipher ─────┤
+                   └─ feat/agent-sandbox-pools ───────┘
 ```
 
 - **One branch per change**, cut from an upstream release, so each can be its own
