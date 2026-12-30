@@ -8752,7 +8752,10 @@ export class Daemon {
       // A slot sits where the runtime sends the key, read from the launch's final env: every variable holding it must agree on one HTTPS origin.
       const seal = (id: string, value: string, read: () => Promise<string>, provider?: string) => {
         if (excluded.has(id)) return undefined
-        const destinations = keyDestinations(target, value, real)
+        const holders = keyDestinations(target, value, real)
+        // One gateway key may serve several providers, each from its own variable and slot; a holder no slot covers keeps the key, and the check below then keeps it everywhere.
+        const own = holders.filter((endpoint) => endpoint?.provider === provider)
+        const destinations = provider !== undefined && own.length > 0 ? own : holders
         const slots = destinations.map(
           (endpoint) =>
             endpoint &&
