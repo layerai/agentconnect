@@ -11,6 +11,7 @@ import { LocalStore } from '../src/store/local-store.js'
 const ANTHROPIC_KEY = 'example-install-anthropic-key'
 const OPENAI_KEY = 'example-install-openai-key'
 const QWEN_KEY = 'example-install-qwen-key'
+const SHARED_KEY = 'example-install-shared-key'
 const roots: string[] = []
 
 afterEach(() => {
@@ -22,13 +23,15 @@ function catalog(): ResolvedRuntimeCatalog {
   const claude = { command: 'claude-agent-acp', args: [], env: [] }
   const codex = { command: 'codex-acp', args: [], env: [] }
   const qwen = { command: 'qwen', args: ['--acp'], env: [] }
+  const opencode = { command: 'opencode', args: ['acp'], env: [] }
   return {
     entries: {
       claude: { runtime: claude, source: 'registry', name: 'Claude Code', version: '1.0.0', skillsAgentId: 'claude' },
       'codex-acp': { runtime: codex, source: 'registry', name: 'Codex', version: '1.0.0', skillsAgentId: 'codex' },
-      'qwen-code': { runtime: qwen, source: 'registry', name: 'Qwen Code', version: '1.0.0', skillsAgentId: null }
+      'qwen-code': { runtime: qwen, source: 'registry', name: 'Qwen Code', version: '1.0.0', skillsAgentId: null },
+      opencode: { runtime: opencode, source: 'registry', name: 'OpenCode', version: '1.0.0', skillsAgentId: 'opencode' }
     },
-    runtimes: { claude, 'codex-acp': codex, 'qwen-code': qwen }
+    runtimes: { claude, 'codex-acp': codex, 'qwen-code': qwen, opencode }
   }
 }
 
@@ -42,7 +45,7 @@ async function started(env: Record<string, string>, blockProxy = false) {
   writeFileSync(join(root, 'config.json'), JSON.stringify({ version: 1, controlPlane: { enabled: false } }))
   writeFileSync(
     join(root, 'k8s-runtimes.json'),
-    JSON.stringify({ runtimes: [{ id: 'claude' }, { id: 'codex-acp' }, { id: 'qwen-code' }] })
+    JSON.stringify({ runtimes: [{ id: 'claude' }, { id: 'codex-acp' }, { id: 'qwen-code' }, { id: 'opencode' }] })
   )
   if (blockProxy) writeFileSync(join(root, 'credential-proxy'), 'not a directory')
   const store = await LocalStore.open(':memory:')
@@ -218,6 +221,67 @@ describe.skipIf(process.platform === 'win32')("a pool pod's static install keys 
       expect(cleartext.d.providerSlots.get('bot-a')).toBeUndefined()
     } finally {
       await cleartext.daemon.stop()
+    }
+  })
+
+  it('gives each OpenCode provider its own placeholder when one gateway key serves them all', async () => {
+    const gateway = 'https://gateway.example.test/api'
+    const { daemon, d } = await started({
+      ANTHROPIC_MODEL_TOKEN: SHARED_KEY,
+      ANTHROPIC_MODEL_BASE_URL: gateway,
+      OPENAI_MODEL_TOKEN: SHARED_KEY,
+      OPENAI_MODEL_BASE_URL: `${gateway}/v1`,
+      GOOGLE_MODEL_TOKEN: SHARED_KEY,
+      GOOGLE_MODEL_BASE_URL: `${gateway}/v1`
+    })
+    try {
+      const host = build(d, 'opencode')
+      const swap: Record<string, string> = host.opts.provider.env
+      const held = [swap.ANTHROPIC_API_KEY!, swap.OPENAI_API_KEY!, swap.GOOGLE_GENERATIVE_AI_API_KEY!]
+      expect(held.every((value) => value.startsWith(PLACEHOLDER_PREFIX))).toBe(true)
+      expect(new Set(held).size).toBe(3)
+      // What the pod's runtime ends up with: nothing in it holds the key.
+      expect(JSON.stringify({ ...host.opts.env, ...swap })).not.toContain(SHARED_KEY)
+      expect([...d.providerSlots.get('bot-a').keys()].sort()).toEqual([
+        'install:model:anthropic',
+        'install:model:google',
+        'install:model:openai'
+      ])
+      expect(d.tunnelListenOptions('bot-a', 'provider').routes).toEqual(['gateway.example.test:443'])
+      const send = (path: string, headers: Record<string, string>) =>
+        d.credentialProxy.proxy.decide(
+          new Request(`https://gateway.example.test${path}`, { method: 'POST', headers }),
+          {
+            scheme: 'https',
+            target: { host: 'gateway.example.test', port: 443 }
+          }
+        )
+      expect(
+        await send('/api/v1/chat/completions', { authorization: `Bearer ${swap.GOOGLE_GENERATIVE_AI_API_KEY}` })
+      ).toMatchObject({ action: 'allow', setHeaders: [['authorization', `Bearer ${SHARED_KEY}`]] })
+      expect(await send('/api/v1/messages', { 'x-api-key': swap.ANTHROPIC_API_KEY! })).toMatchObject({
+        action: 'allow',
+        setHeaders: [['x-api-key', SHARED_KEY]]
+      })
+    } finally {
+      await daemon.stop()
+    }
+  })
+
+  it('keeps a shared key everywhere when one of its providers is reached over cleartext', async () => {
+    const { daemon, d } = await started({
+      ANTHROPIC_MODEL_TOKEN: SHARED_KEY,
+      ANTHROPIC_MODEL_BASE_URL: 'http://gateway.example.test:8080/api',
+      OPENAI_MODEL_TOKEN: SHARED_KEY,
+      OPENAI_MODEL_BASE_URL: 'https://gateway.example.test/api/v1'
+    })
+    try {
+      const host = build(d, 'opencode')
+      expect(host.opts.env.OPENAI_API_KEY).toBe(SHARED_KEY)
+      expect(host.opts.provider).toBeUndefined()
+      expect(d.providerSlots.get('bot-a')).toBeUndefined()
+    } finally {
+      await daemon.stop()
     }
   })
 
