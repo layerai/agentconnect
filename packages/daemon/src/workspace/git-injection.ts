@@ -37,7 +37,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { tlsTrustEnv } from '../config/tls-trust-env.js'
+import { TLS_TRUST_ENV, tlsTrustEnv } from '../config/tls-trust-env.js'
 import { proxyTrustEnv } from '../credential-proxy/ca.js'
 import { CODE_HOST_CREDENTIAL_ENV, PLACEHOLDER_HELPER_COMMAND } from '../credential-proxy/placeholder-helper.js'
 import type { GitPullSummary, GitRunner } from './git-runner.js'
@@ -170,6 +170,22 @@ export function gitEnvBase(): Record<string, string> {
     env[k] = v
   }
   return env
+}
+
+/** What git in a pod may take from this daemon's own environment. */
+const POD_INHERITED_ENV = new Set<string>(['PATH', 'HOME', 'TMPDIR', 'TZ', 'LANG', ...TLS_TRUST_ENV])
+
+/** `env` for a git child in an agent's pod, where the agent can read it: a variable copied from this daemon goes only if git needs it, since the rest hold the install's provider keys. */
+export function podGitEnv(
+  env: Record<string, string>,
+  daemonEnv: NodeJS.ProcessEnv = process.env
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      ([name, value]) =>
+        daemonEnv[name] !== value || POD_INHERITED_ENV.has(name) || name.startsWith('GIT_') || name.startsWith('LC_')
+    )
+  )
 }
 
 const WORKSPACE_GIT_PROXY_ENV = /^(?:all|ftp|http|https|no)_proxy$/i
