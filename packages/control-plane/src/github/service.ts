@@ -785,7 +785,7 @@ export class GithubService {
       return await this.tokens.mintLevels(
         resolved.installation.installationId,
         resolved.repoFullName,
-        levels,
+        { ...levels, ...alertReadLevels(resolved.installation, levels) },
         resolved.repoId,
         false,
         () => this.admitMint(daemonId, agent, resolved.installation)
@@ -1515,6 +1515,16 @@ function ciReadLevels(installation: GithubInstallationRecord): Pick<AgentGrantLe
     ...(grantsRead(installation.permissions?.checks) ? { checks: 'read' as const } : {}),
     ...(grantsRead(installation.permissions?.statuses) ? { statuses: 'read' as const } : {})
   }
+}
+
+// GitHub shows Dependabot alerts to people who can push, so only a push token reads them, and only once the installation grants it.
+function alertReadLevels(
+  installation: GithubInstallationRecord,
+  levels: AgentGrantLevels
+): Pick<AgentGrantLevels, 'vulnerability_alerts'> {
+  const granted = installation.permissions?.vulnerability_alerts
+  if (levels.contents !== 'write' || !levels.pull_requests || (granted !== 'read' && granted !== 'write')) return {}
+  return { vulnerability_alerts: 'read' }
 }
 
 function hasChecksReporterPermissions(installation: GithubInstallationRecord): boolean {
