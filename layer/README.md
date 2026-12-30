@@ -22,7 +22,7 @@ upstream v2.24.0 ──┬─ layer/tooling ────────────
    skips those whose upstream pull request is already in it. On a conflict it
    names the branch to rebase.
 2. Run the two commands it prints. The tag runs the tests, then publishes
-   `ghcr.io/layerai/agentconnect/{control-plane,daemon,runtime-sandbox}`.
+   the `control-plane`, `daemon` and `runtime-sandbox` images to our registry.
 3. Renovate then opens the version bump in ops-infra
    (`workspaces/agent-infra/agentconnect.tf`). Rolling back is the previous
    tag, unless the new upstream release changed the database.
