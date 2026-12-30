@@ -8,7 +8,8 @@ upstream v2.24.0 ──┬─ layer/tooling ────────────
                    ├─ fix/large-repo-checkout ────────┤
                    ├─ feat/source-cache-review-repos ─┤
                    ├─ feat/gcp-kms-secret-cipher ─────┤
-                   └─ feat/agent-sandbox-pools ───────┘
+                   ├─ feat/agent-sandbox-pools ───────┤
+                   └─ fix/shared-install-key ─────────┘
 ```
 
 - **One branch per change**, cut from an upstream release, so each can be its own
