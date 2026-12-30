@@ -172,6 +172,10 @@ it, because GitHub refuses the whole token for a permission the installation
 lacks. Writing either stays with the Control Plane's own reporter
 ([github-pr-review-checks.md](github-pr-review-checks.md)).
 
+`vulnerability_alerts` (Dependabot alerts) rides along as `read` the same way,
+but only on a token that also has `contents: write`, since GitHub shows alerts
+to people who can push. It lets an agent that fixes dependencies see what to fix.
+
 Using `actions:write` and `workflows:write` requires the deployment GitHub App
 to declare **Actions: Read and write** and **Workflows: Read and write**, and
 each installation owner to approve the permission change. Reading commit

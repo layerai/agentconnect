@@ -1203,6 +1203,20 @@ describe('GithubService.mintForAgent — capabilities forwarding (P2.5)', () => 
     await neither.svc.mintForAgent(neither.agent, 'd1', GH_ASK)
     expect(bodies.at(-1)!.permissions).not.toHaveProperty('checks')
     expect(bodies.at(-1)!.permissions).not.toHaveProperty('statuses')
+
+    // Dependabot alerts: read-only, and only for a token that can push and work on pull requests.
+    const alerts = service({ vulnerability_alerts: 'write' }, 'write')
+    await alerts.svc.mintForAgent(alerts.agent, 'd1', GH_ASK)
+    expect(bodies.at(-1)!.permissions).toMatchObject({ contents: 'write', vulnerability_alerts: 'read' })
+    await alerts.svc.mintForAgent(alerts.agent, 'd1')
+    expect(bodies.at(-1)!.permissions).not.toHaveProperty('vulnerability_alerts')
+    await alerts.svc.mintForAgent(alerts.agent, 'd1', GH_ASK, undefined, 'read')
+    expect(bodies.at(-1)!.permissions).not.toHaveProperty('vulnerability_alerts')
+    const alertsReader = service({ vulnerability_alerts: 'read' }, 'read')
+    await alertsReader.svc.mintForAgent(alertsReader.agent, 'd1', GH_ASK)
+    expect(bodies.at(-1)!.permissions).not.toHaveProperty('vulnerability_alerts')
+    await neither.svc.mintForAgent(neither.agent, 'd1', GH_ASK, undefined, undefined)
+    expect(bodies.at(-1)!.permissions).not.toHaveProperty('vulnerability_alerts')
   })
 
   it('keeps a read-only agent’s own token at read on a write tier, while its review still publishes', async () => {

@@ -31,10 +31,14 @@ export type GitAccess = 'read' | 'write'
  *  agent capabilities are granted; `workflows: write` follows
  *  `contents: write`, and `metadata: read` always rides along. */
 export type CapabilityLevels = Partial<Record<GitCredCapability, GitAccess>>
-type InternalPermission = GitCredCapability | 'checks' | 'statuses' | 'workflows'
+type InternalPermission = GitCredCapability | 'checks' | 'statuses' | 'vulnerability_alerts' | 'workflows'
 type InternalPermissionLevels = Partial<Record<InternalPermission, GitAccess>>
-/** An agent grant's levels plus the read-only CI scopes that ride with `pull_requests`. */
-export type AgentGrantLevels = CapabilityLevels & { checks?: 'read'; statuses?: 'read' }
+/** An agent grant's levels plus the read-only scopes that ride with `pull_requests`: CI results, and Dependabot alerts for a push token. */
+export type AgentGrantLevels = CapabilityLevels & {
+  checks?: 'read'
+  statuses?: 'read'
+  vulnerability_alerts?: 'read'
+}
 
 /** Absent `capabilities` on the wire ⇒ the pre-P2.5 contents-only grant. */
 const DEFAULT_CAPABILITIES: readonly GitCredCapability[] = ['contents']
@@ -277,6 +281,7 @@ export class InstallationTokenService {
         ...(levels.actions ? { actions: levels.actions } : {}),
         ...(levels.checks ? { checks: levels.checks } : {}),
         ...(levels.statuses ? { statuses: levels.statuses } : {}),
+        ...(levels.vulnerability_alerts ? { vulnerability_alerts: levels.vulnerability_alerts } : {}),
         ...(levels.workflows ? { workflows: levels.workflows } : {})
       }
     })
