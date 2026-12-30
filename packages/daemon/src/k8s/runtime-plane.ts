@@ -40,7 +40,7 @@ import type { TunnelListenOptions, TunnelName } from '../shim/tunnel.js'
 import { K8sRuntimeTableSchema, type K8sRuntimeTable } from '../runtimes/k8s-runtimes.js'
 import type { GitRunner } from '../workspace/git-runner.js'
 import { deferredGitRunner } from '../workspace/git-runner.js'
-import type { DaemonGitProxyRoute } from '../workspace/git-injection.js'
+import { podGitEnv, type DaemonGitProxyRoute } from '../workspace/git-injection.js'
 import type { ExecutionPlane } from '../execution/plane.js'
 import { ShimBundleClient } from '../shim/bundle-client.js'
 
@@ -383,10 +383,8 @@ export async function startK8sRuntimePlane(options: K8sRuntimePlaneOptions): Pro
             const route = listener
               ? { proxyUrl: codehostProxyUrl(listener), trustBundle: listener.trustBundle }
               : undefined
-            const env =
-              git.env === undefined
-                ? undefined
-                : (options.mapGitEnv?.(sandboxSubjectAgentId(subject), git.env, route) ?? git.env)
+            const sent = git.env && podGitEnv(git.env)
+            const env = sent && (options.mapGitEnv?.(sandboxSubjectAgentId(subject), sent, route) ?? sent)
             return await session.request(capability, env === undefined ? payload : { ...git, env }, requestOptions)
           } finally {
             release()

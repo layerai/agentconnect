@@ -28,6 +28,7 @@ import { ShimClient, type ShimTransport } from '../src/shim/client.js'
 import { ShimBundleClient } from '../src/shim/bundle-client.js'
 import { ShimServer } from '../src/shim/server.js'
 import type { GitExecPayload } from '../src/shim/git-exec.js'
+import { workspaceGitEnvBase } from '../src/workspace/git-injection.js'
 import type { ShimFeature } from '../src/shim/protocol.js'
 import { MCP_GRANT_TUNNEL_FEATURE } from '../src/shim/tunnel.js'
 import { K8sApiError } from '@agentconnect.md/k8s-client'
@@ -387,6 +388,39 @@ describe('k8s runtime plane assembly', () => {
       await expect(runner.raw(['status'])).rejects.toMatchObject({ reason: 'sandbox-unavailable' })
     }
   )
+
+  it("keeps the daemon's own keys out of the environment it sends git in a pod", async () => {
+    vi.stubEnv('ANTHROPIC_MODEL_TOKEN', 'example-provider-key')
+    vi.stubEnv('AC_CP_URL', 'wss://control-plane.example.test')
+    vi.stubEnv('NODE_EXTRA_CA_CERTS', '/etc/operator-ca.pem')
+    try {
+      const plane = await planeUnderTest(fakeApi())
+      const sent: GitExecPayload[] = []
+      const ensuring = plane.ensureChannel('agent-a')
+      shimAgainst(shimPort(plane), {
+        handle: async (_capability, payload) => {
+          sent.push(payload as GitExecPayload)
+          return { code: 0, stdout: '', stderr: '' }
+        }
+      })
+      await ensuring
+      const runner = plane.gitRunnerFor('agent-a', '/agent/checkout')!
+      await runner.withEnv({ ...workspaceGitEnvBase('https://example.test/r.git'), OWN: 'kept' }).raw(['status'])
+
+      const env = sent.at(-1)!.env!
+      expect(Object.values(env)).not.toContain('example-provider-key')
+      expect(env).not.toHaveProperty('AC_CP_URL')
+      expect(env).toMatchObject({
+        PATH: process.env.PATH,
+        NODE_EXTRA_CA_CERTS: '/etc/operator-ca.pem',
+        GIT_CONFIG_NOSYSTEM: '1',
+        OWN: 'kept'
+      })
+      expect(Number(env.GIT_CONFIG_COUNT)).toBeGreaterThan(0)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 
   it.each([true, false])(
     'asks a pod for the mcp-grant tunnel only when its shim advertises it (advertised: %s)',
