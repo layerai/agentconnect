@@ -32,7 +32,11 @@ const McpGoogleIdTokenTargetsSchema = z
             .string()
             .toLowerCase()
             .refine((h) => URL.canParse(`https://${h}`) && new URL(`https://${h}`).host === h, 'must be a bare host'),
-          audience: z.string().min(1)
+          audience: z.string().min(1),
+          // Only the MCP server registered under this name may use the entry.
+          server: z.string().min(1).optional(),
+          // The account to sign in as; unset is the Control Plane's own.
+          serviceAccount: z.string().email().optional()
         })
         .strict()
     )

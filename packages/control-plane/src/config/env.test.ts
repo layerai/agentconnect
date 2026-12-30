@@ -342,6 +342,18 @@ describe('CP_MCP_GOOGLE_ID_TOKEN_TARGETS', () => {
     expect(load(entry('MCP.Example.test'))).toEqual([{ orgId: 'o', host: 'mcp.example.test', audience: 'a' }])
   })
 
+  it('takes a server name and a service account, and refuses one that is not an email', () => {
+    const named = {
+      orgId: 'o',
+      host: 'h.test',
+      audience: 'a',
+      server: 's',
+      serviceAccount: 'x@p.iam.gserviceaccount.com'
+    }
+    expect(load(JSON.stringify([named]))).toEqual([named])
+    expect(() => load(JSON.stringify([{ ...named, serviceAccount: 'x' }]))).toThrow()
+  })
+
   it('refuses to boot on bad JSON, a missing field, or anything but a bare host', () => {
     for (const bad of ['nope', '[{"orgId":"o","host":"h"}]', entry('https://h.test'), entry('h.test/mcp')])
       expect(() => load(bad), bad).toThrow()

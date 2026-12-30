@@ -665,7 +665,7 @@ export interface HttpDeps {
    *  way — a rotation or a PATCH that reads the static header set would overwrite a working
    *  OAuth binding with no Authorization at all. */
   mcpTokenResolver?: McpTokenResolver
-  /** Which hosts an org may call with the CP's Google identity (CP_MCP_GOOGLE_ID_TOKEN_TARGETS). */
+  /** Which hosts an org may call with a Google identity (CP_MCP_GOOGLE_ID_TOKEN_TARGETS). */
   mcpGoogleIdTokens?: Pick<McpGoogleIdTokenService, 'hostsFor' | 'resolve'>
   /** Hosts the CP lets an MCP provider's url name though they are private (CP_ALLOWED_OUTBOUND_HOSTS + AGENTCONNECT_INTERNAL_ALLOWED_HOSTS). */
   mcpOutboundAllowlist?: ReadonlySet<string>

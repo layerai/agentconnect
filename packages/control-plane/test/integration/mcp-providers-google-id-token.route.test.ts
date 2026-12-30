@@ -30,7 +30,8 @@ function makeApp() {
   const google = new McpGoogleIdTokenService({
     targets: [
       { orgId: DEFAULT_ORG_ID, host: 'mcp.example.com', audience: 'client-1' },
-      { orgId: DEFAULT_ORG_ID, host: 'other.example.com', audience: 'client-2' }
+      { orgId: DEFAULT_ORG_ID, host: 'other.example.com', audience: 'client-2' },
+      { orgId: DEFAULT_ORG_ID, host: 'named.example.com', audience: 'client-3', server: 'sales' }
     ],
     providers,
     pushBinding: async () => {},
@@ -67,7 +68,7 @@ describe('MCP providers with auth google_id_token', () => {
   it('lists the hosts, binds an allowed server with the bearer token, and keeps it on edit', async () => {
     const { app, bound } = makeApp()
     const hosts = await app.app.inject({ method: 'GET', url: `${BASE}/google-id-token` })
-    expect(hosts.json()).toEqual({ hosts: ['mcp.example.com', 'other.example.com'] })
+    expect(hosts.json()).toEqual({ hosts: ['mcp.example.com', 'other.example.com', 'named.example.com'] })
 
     const created = await create(app, { name: 'internal' })
     expect(created.statusCode).toBe(201)
@@ -96,6 +97,21 @@ describe('MCP providers with auth google_id_token', () => {
     expect((await patch({ url: 'https://evil.example.com/mcp' })).statusCode).toBe(400)
     expect((await patch({ headers: [{ name: 'x-api-key', value: 'k' }] })).statusCode).toBe(400)
     expect((await patch({ headers: [] })).statusCode).toBe(200)
+  })
+})
+
+describe('a target limited to one server name', () => {
+  const url = 'https://named.example.com/mcp'
+
+  it('binds only the server with that name, on create and on a url change', async () => {
+    const { app, bound } = makeApp()
+    expect((await create(app, { name: 'other', url })).statusCode).toBe(400)
+    const { id: otherId } = (await create(app, { name: 'other' })).json()
+    const moved = await app.app.inject({ method: 'PATCH', url: `${BASE}/${otherId}`, payload: { url } })
+    expect(moved.statusCode).toBe(400)
+
+    expect((await create(app, { name: 'sales', url })).statusCode).toBe(201)
+    expect(bound.at(-1)).toMatchObject({ upstreamUrl: url, headers: bearerFor('client-3') })
   })
 })
 

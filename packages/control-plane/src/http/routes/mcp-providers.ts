@@ -186,8 +186,8 @@ export function mcpProviderRoutes(deps: HttpDeps) {
       )
 
     // Checked before the url is stored, so an edit that cannot be bound is refused instead of saved.
-    const googleRefusal = async (orgId: OrgId, url: string) => {
-      const token = await deps.mcpGoogleIdTokens?.resolve(orgId, url)
+    const googleRefusal = async (orgId: OrgId, provider: { name: string; url: string }) => {
+      const token = await deps.mcpGoogleIdTokens?.resolve(orgId, provider)
       if (token?.ok) return null
       return token?.reason === 'unreachable'
         ? {
@@ -195,7 +195,7 @@ export function mcpProviderRoutes(deps: HttpDeps) {
             statusCode: 503 as const,
             message: 'this deployment could not get a Google service account token; try again in a minute'
           }
-        : badRequest('this deployment does not allow a Google service account for that server')
+        : badRequest('this deployment does not allow a Google service account for a server with that name and url')
     }
 
     r.get(
@@ -205,7 +205,7 @@ export function mcpProviderRoutes(deps: HttpDeps) {
           tags: [Tag.Mcp],
           summary: 'Google service account availability',
           description:
-            'The upstream hosts this organization may register with `auth: google_id_token`, which sends the Control Plane’s own Google identity. Empty when the deployment allows none.',
+            'The upstream hosts this organization may register with `auth: google_id_token`, which sends a Google identity the deployment chose. Empty when the deployment allows none.',
           operationId: 'getMcpGoogleIdToken',
           response: { 200: McpGoogleIdTokenDto }
         }
@@ -331,7 +331,7 @@ export function mcpProviderRoutes(deps: HttpDeps) {
           const refused =
             req.body.headers.length > 0
               ? badRequest('a google_id_token provider takes no upstream headers')
-              : await googleRefusal(orgOf(req), req.body.url)
+              : await googleRefusal(orgOf(req), req.body)
           if (refused) return reply.code(refused.statusCode).send(refused)
         }
         // sharedWith only bites when restricted; intersect with real org members.
@@ -423,7 +423,7 @@ export function mcpProviderRoutes(deps: HttpDeps) {
             (req.body.headers?.length ?? 0) > 0
               ? badRequest('a google_id_token provider takes no upstream headers')
               : req.body.url !== undefined && req.body.url !== existing.url
-                ? await googleRefusal(orgOf(req), req.body.url)
+                ? await googleRefusal(orgOf(req), { name: existing.name, url: req.body.url })
                 : null
           if (refused) return reply.code(refused.statusCode).send(refused)
         }

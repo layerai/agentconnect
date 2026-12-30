@@ -8,7 +8,7 @@ export interface McpTokenResolver {
   /** Takes the record being bound, never its id: a re-read could pair one server's url with another's token. */
   resolve(
     orgId: OrgId,
-    provider: Pick<McpProviderRecord, 'id' | 'auth' | 'url'>,
+    provider: Pick<McpProviderRecord, 'id' | 'name' | 'auth' | 'url'>,
     opts?: { allowNetwork?: boolean }
   ): Promise<TokenResolution>
 }
@@ -20,7 +20,7 @@ export interface McpUpstreamHeaderDeps {
 
 export async function resolveUpstreamHeaders(
   deps: McpUpstreamHeaderDeps,
-  provider: Pick<McpProviderRecord, 'id' | 'auth' | 'url'>,
+  provider: Pick<McpProviderRecord, 'id' | 'name' | 'auth' | 'url'>,
   orgId: OrgId,
   // Relay replay passes `allowNetwork: false`: a third-party authorization server must not stall relay registration.
   opts: { allowNetwork?: boolean } = {}
