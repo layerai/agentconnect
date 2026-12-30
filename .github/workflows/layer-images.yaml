@@ -49,9 +49,11 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Release tags only. It holds DOCKER_REGISTRY and the account that may push there.
+    environment: gcp-agent-infra
     permissions:
       contents: read
-      packages: write
+      id-token: write
     strategy:
       matrix:
         include:
@@ -72,17 +74,18 @@ jobs:
       - id: version
         run: echo "upstream=${GITHUB_REF_NAME%%-layer.*}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v4
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          create_credentials_file: false
       - uses: docker/login-action@v4
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Refuse to replace a published tag
-        run: |
-          if docker buildx imagetools inspect "ghcr.io/layerai/agentconnect/${{ matrix.image }}:${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            echo "::error::${GITHUB_REF_NAME} is already published. Tag the next layer number."
-            exit 1
-          fi
+          registry: ${{ vars.DOCKER_REGISTRY }}
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
       # Upstream's own checks inside the built image: its runtimes, a real sandbox session and the filesystem.
       - name: Verify the image
         if: matrix.verify
@@ -100,10 +103,25 @@ jobs:
           target: ${{ matrix.image }}
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/layerai/agentconnect/${{ matrix.image }}:${{ github.ref_name }}
+          # The registry refuses to replace a published tag.
+          tags: ${{ vars.DOCKER_REGISTRY }}/${{ matrix.image }}:${{ github.ref_name }}
           build-args: ${{ matrix.version_arg && format('{0}={1}', matrix.version_arg, steps.version.outputs.upstream) || '' }}
           labels: |
             io.agentconnect.image.version=${{ steps.version.outputs.upstream }}
             org.opencontainers.image.source=https://github.com/layerai/agentconnect
             org.opencontainers.image.version=${{ github.ref_name }}
             org.opencontainers.image.revision=${{ github.sha }}
+
+  # Renovate follows releases, so a build that failed is never offered.
+  release:
+    name: Release
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "Upstream ${GITHUB_REF_NAME%%-layer.*} plus the changes in layer/patches.txt."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
