@@ -5,7 +5,8 @@ An upstream release plus the few changes we need before upstream has them.
 ```text
 upstream v2.24.0 ──┬─ layer/tooling ───────────────┐
                    ├─ feat/github-read-only-agents ┼─► layer/v2.24.0 ─► tag v2.24.0-layer.1 ─► images
-                   └─ fix/large-repo-checkout ─────┘
+                   ├─ fix/large-repo-checkout ─────┤
+                   └─ feat/source-cache-review-repos ┘
 ```
 
 - **One branch per change**, cut from an upstream release, so each can be its own
@@ -21,7 +22,7 @@ upstream v2.24.0 ──┬─ layer/tooling ────────────
    skips those whose upstream pull request is already in it. On a conflict it
    names the branch to rebase.
 2. Run the two commands it prints. The tag runs the tests, then publishes
-   `ghcr.io/layerai/agentconnect/{control-plane,daemon}`.
+   `ghcr.io/layerai/agentconnect/{control-plane,daemon,runtime-sandbox}`.
 3. Renovate then opens the version bump in ops-infra
    (`workspaces/agent-infra/agentconnect.tf`). Rolling back is the previous
    tag, unless the new upstream release changed the database.
@@ -33,6 +34,7 @@ upstream v2.24.0 ──┬─ layer/tooling ────────────
 3. When it has an upstream pull request, put the number in `patches.txt`.
 
 A change must not add a database migration: dropping the patch would leave the
-database ahead of upstream. One outside the control plane and daemon also needs
+database ahead of upstream. One outside the control plane,
+daemon and sandbox runtime also needs
 its image added to `.github/workflows/layer-images.yaml` and ops-infra; every
 other component runs upstream's image.

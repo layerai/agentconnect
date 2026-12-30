@@ -56,9 +56,14 @@ jobs:
       matrix:
         include:
           - image: control-plane
+            file: docker/Dockerfile
             version_arg: CONTROL_PLANE_VERSION
           - image: daemon
+            file: docker/Dockerfile
             version_arg: DAEMON_VERSION
+          - image: runtime-sandbox
+            file: docker/runtime-sandbox.Dockerfile
+            verify: runtime-sandbox-verify
     steps:
       - uses: actions/checkout@v7
         with:
@@ -78,16 +83,27 @@ jobs:
             echo "::error::${GITHUB_REF_NAME} is already published. Tag the next layer number."
             exit 1
           fi
+      # Upstream's own checks inside the built image: its runtimes, a real sandbox session and the filesystem.
+      - name: Verify the image
+        if: matrix.verify
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          target: ${{ matrix.verify }}
+          platforms: linux/amd64
+          outputs: type=cacheonly
       - uses: docker/build-push-action@v7
         with:
           context: .
-          file: docker/Dockerfile
+          file: ${{ matrix.file }}
           target: ${{ matrix.image }}
           platforms: linux/amd64
           push: true
           tags: ghcr.io/layerai/agentconnect/${{ matrix.image }}:${{ github.ref_name }}
-          build-args: ${{ matrix.version_arg }}=${{ steps.version.outputs.upstream }}
+          build-args: ${{ matrix.version_arg && format('{0}={1}', matrix.version_arg, steps.version.outputs.upstream) || '' }}
           labels: |
+            io.agentconnect.image.version=${{ steps.version.outputs.upstream }}
             org.opencontainers.image.source=https://github.com/layerai/agentconnect
             org.opencontainers.image.version=${{ github.ref_name }}
             org.opencontainers.image.revision=${{ github.sha }}
