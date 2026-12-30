@@ -10,7 +10,8 @@ upstream v2.24.0 ──┬─ layer/tooling ────────────
                    ├─ feat/gcp-kms-secret-cipher ─────┤
                    ├─ feat/agent-sandbox-pools ───────┤
                    ├─ fix/shared-install-key ─────────┤
-                   └─ fix/pod-git-env ────────────────┘
+                   ├─ fix/pod-git-env ────────────────┤
+                   └─ feat/github-dependabot-alerts ──┘
 ```
 
 - **One branch per change**, cut from an upstream release, so each can be its own
