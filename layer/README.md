@@ -11,7 +11,8 @@ upstream v2.24.0 ──┬─ layer/tooling ────────────
                    ├─ feat/agent-sandbox-pools ───────┤
                    ├─ fix/shared-install-key ─────────┤
                    ├─ fix/pod-git-env ────────────────┤
-                   └─ feat/github-dependabot-alerts ──┘
+                   ├─ feat/github-dependabot-alerts ──┤
+                   └─ feat/mcp-google-service-account-per-server ┘
 ```
 
 - **One branch per change**, cut from an upstream release, so each can be its own
