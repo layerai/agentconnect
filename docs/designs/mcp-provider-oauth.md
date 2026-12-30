@@ -332,13 +332,20 @@ new url is bound, the old binding is dropped and the sweep binds the new one, so
 old server.
 
 The token identifies the whole deployment while organization members type the url, so the operator decides:
-`CP_MCP_GOOGLE_ID_TOKEN_TARGETS` lists `{orgId, host, audience}`, unset by default. Members never choose an
+`CP_MCP_GOOGLE_ID_TOKEN_TARGETS` lists `{orgId, host, audience, server?, serviceAccount?}`, unset by default. Members never choose an
 audience. Listing an organization lets every member who can add MCP servers reach that host as this identity.
 The list is read on every resolve, over https only, and the whole host must match; the relay already
 refuses upstream redirects. A removed entry stops new tokens after the CP restarts, and a token a relay already
 holds expires within its lifetime (one hour).
 
-The identity lent is whatever the CP's pod runs as (`service-accounts/default`): the linked Google service account
+**One identity per server.** `serviceAccount` signs in as another account: the CP asks the IAM Credentials API for
+that account's ID token, so its own needs `roles/iam.serviceAccountOpenIdTokenCreator` on it. `server` limits an entry
+to the MCP server registered under that name, which cannot be renamed. Together they give several servers on one host
+a different identity each, for example one per agent, so the upstream can tell the agents apart and give each its own
+role. A named entry wins over one without `server`; when a host has only named entries, any other name is refused. Who
+may use such a server is the provider's own visibility.
+
+Without `serviceAccount`, the identity lent is whatever the CP's pod runs as (`service-accounts/default`): the linked Google service account
 with every role it holds or, on GKE without Workload Identity, the node's account. Use a dedicated account that may
 only invoke the listed servers. Give each host its own audience: of two entries that share one, either server can
 replay the token against the other. `format=full` is needed for the email claim IAP authorizes on, and on Compute
