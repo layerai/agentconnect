@@ -35,6 +35,16 @@ describe('RelayConfigSchema — exactly-one-credential boot guard (§8)', () => 
   it('rejects a too-short RELAY_TOKEN (<32)', () => {
     expect(RelayConfigSchema.safeParse({ ...BASE, RELAY_TOKEN: 'short' }).success).toBe(false)
   })
+  it('maps Pub/Sub subscriptions to hook ids, and refuses anything else', () => {
+    const parse = (value?: string) =>
+      RelayConfigSchema.safeParse({ ...BASE, RELAY_TOKEN: TOKEN, RELAY_PUBSUB_TRIGGERS: value })
+    const triggers = { 'projects/acme/subscriptions/alerts': 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }
+    expect(parse().data?.RELAY_PUBSUB_TRIGGERS).toEqual({})
+    expect(parse(JSON.stringify(triggers)).data?.RELAY_PUBSUB_TRIGGERS).toEqual(triggers)
+    expect(parse('not json').success).toBe(false)
+    expect(parse('{"alerts":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}').success).toBe(false)
+    expect(parse('{"projects/acme/subscriptions/alerts":"https://relay.example/webhooks/in/x"}').success).toBe(false)
+  })
   it('serves STUN only with a port, and advertises a stun: URL only alongside one', () => {
     const off = RelayConfigSchema.parse({ ...BASE, RELAY_TOKEN: TOKEN })
     expect(off.RELAY_STUN_PORT).toBeUndefined()

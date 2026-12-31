@@ -45,6 +45,21 @@ export const RelayConfigSchema = z
     // deploy side must put the SAME secret on every relay replica, or the pool
     // LB turns the missing pods into a partial blackhole GitHub won't retry.
     GITHUB_APP_WEBHOOK_SECRET: z.string().min(1).optional(),
+    // Google Cloud Pub/Sub subscriptions that run a generic webhook hook, as a JSON object:
+    // {"projects/<project>/subscriptions/<name>": "<hook id>"}. Unset ⇒ none. Set it alike on
+    // every replica. Reads with the pod's own Google identity (metadata server).
+    RELAY_PUBSUB_TRIGGERS: z
+      .string()
+      .default('{}')
+      .transform((value, ctx): unknown => {
+        try {
+          return JSON.parse(value)
+        } catch {
+          ctx.addIssue({ code: 'custom', message: 'RELAY_PUBSUB_TRIGGERS must be a JSON object' })
+          return z.NEVER
+        }
+      })
+      .pipe(z.record(z.string().regex(/^projects\/[^/:]+\/subscriptions\/[^/:]+$/), z.string().uuid())),
     // Fallback heartbeat cadence if the CP's rc/auth/ok carries none (it always does).
     HEARTBEAT_DEFAULT_MS: z.coerce.number().int().default(15_000),
     // Seconds between periodic re-checks of each assigned bot's platform credential (jittered ±10%, first run at a random offset).

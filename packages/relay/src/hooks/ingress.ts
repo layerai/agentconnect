@@ -151,6 +151,33 @@ function sessionKeyFor(rule: RcHookAssign, deliveryKey: string, subjectKey?: str
   return `${rule.hookId}:${deliveryKey}`
 }
 
+/** One generic (kind=webhook) delivery as the daemon receives it, whichever ingress took it. */
+export function genericHookMsg(
+  rule: RcHookAssign,
+  delivery: { deliveryKey: string; text: string; firedAt: string; subjectKey?: string; targetThread?: string }
+): RdMsgHook {
+  const { deliveryKey, text, firedAt, subjectKey, targetThread } = delivery
+  const truncated = text.length > HOOK_BODY_EXCERPT_MAX
+  return {
+    source: 'hook',
+    agentId: rule.agentId,
+    sessionKey: sessionKeyFor(rule, deliveryKey, subjectKey),
+    msgId: `${rule.hookId}:${deliveryKey}`,
+    hookId: rule.hookId,
+    deliveryKey,
+    firedAt,
+    ...hookSnapshotForDelivery(rule),
+    context: {
+      source: 'webhook',
+      body: truncated ? text.slice(0, HOOK_BODY_EXCERPT_MAX) : text,
+      truncated
+    },
+    ...(rule.webhook?.instructions !== undefined ? { instructions: rule.webhook.instructions } : {}),
+    ...(rule.target ? { target: rule.target } : {}),
+    ...(targetThread !== undefined ? { targetThread } : {})
+  }
+}
+
 function notFound(reply: FastifyReply): FastifyReply {
   return reply.code(404).send({ error: 'Not Found', statusCode: 404 })
 }
@@ -435,26 +462,13 @@ export function registerHookIngress(app: FastifyInstance, deps: HookIngressDeps)
           targetThread = headerThread
         }
 
-        const text = raw.toString('utf8')
-        const truncated = text.length > HOOK_BODY_EXCERPT_MAX
-        const msg: RdMsgHook = {
-          source: 'hook',
-          agentId: rule.agentId,
-          sessionKey: sessionKeyFor(rule, deliveryKey, subjectKey),
-          msgId: `${rule.hookId}:${deliveryKey}`,
-          hookId: rule.hookId,
+        const msg = genericHookMsg(rule, {
           deliveryKey,
+          text: raw.toString('utf8'),
           firedAt: new Date(deps.clock.now()).toISOString(),
-          ...hookSnapshotForDelivery(rule),
-          context: {
-            source: 'webhook',
-            body: truncated ? text.slice(0, HOOK_BODY_EXCERPT_MAX) : text,
-            truncated
-          },
-          ...(rule.webhook.instructions !== undefined ? { instructions: rule.webhook.instructions } : {}),
-          ...(rule.target ? { target: rule.target } : {}),
+          ...(subjectKey !== undefined ? { subjectKey } : {}),
           ...(targetThread !== undefined ? { targetThread } : {})
-        }
+        })
 
         // 202 now; the delivery verdict travels out-of-band (rc/run-report).
         void dispatchHookFire(deps, rule, msg)
