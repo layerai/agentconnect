@@ -10,3 +10,4 @@ fix/shared-install-key           -
 fix/pod-git-env                  -
 feat/github-dependabot-alerts   -
 feat/mcp-google-service-account-per-server -
+feat/pubsub-triggers             -
