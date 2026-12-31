@@ -155,6 +155,31 @@ existence oracle. An `X-AC-Thread` on a hook with no target channel, or one
 longer than 200 characters, returns `400`: the caller never picks the channel. The route accepts JSON with a 128 KiB request limit. Payload
 bodies are never logged.
 
+### Pub/Sub Delivery
+
+A relay on Google Cloud can also run a generic hook from Pub/Sub, for senders that
+publish to a topic or must not hold the capability URL. `RELAY_PUBSUB_TRIGGERS`, set
+alike on every relay, maps each subscription to a hook id:
+
+```json
+{ "projects/<project>/subscriptions/<name>": "<hook id>" }
+```
+
+The relay pulls with its own Google identity, which needs
+`roles/pubsub.subscriber` on the subscription. Who may publish to the topic is the
+authentication, so the hook's URL token and HMAC secret play no part. The message data
+is the body and the message id is the delivery key; instructions, target, rate limit
+and body truncation are those of the hook. There is no session key, so a `perSubject`
+hook gets one session per message.
+
+A message is acknowledged only once a daemon has admitted it. Otherwise the relay
+returns it at once and Pub/Sub delivers it again, after the subscription's retry
+backoff, until its retention ends. That covers an offline daemon, a disabled hook and a
+relay that has not received its hook table yet. A failed attempt is logged and leaves
+no run in the history. Give the subscription a 600-second acknowledgement deadline,
+which outlasts the relay's own dispatch retries, and alert on
+`subscription/oldest_unacked_message_age`.
+
 ### Message Semantics
 
 A generic hook either lets the sender write the instruction or carries its own.

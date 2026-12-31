@@ -43,6 +43,7 @@ import { toBotAssignment, toRoutesPatch } from './bot-arbitration.js'
 import { HookTable } from './hooks/hook-table.js'
 import { HookRateLimiter } from './hooks/rate-limit.js'
 import { registerHookIngress } from './hooks/ingress.js'
+import { startPubsubIngress } from './hooks/pubsub-ingress.js'
 import { registerGithubIngress } from './hooks/github-ingress.js'
 import { GithubAppWebhookTable } from './hooks/github-app-table.js'
 import { FollowUpWatchTable } from './hooks/follow-up-watch-table.js'
@@ -500,6 +501,17 @@ async function main(): Promise<void> {
   })
   held.rdServer = rdServer
 
+  // Pub/Sub messages run the same generic hooks as POST /webhooks/in/:token.
+  const pubsubIngress = startPubsubIngress({
+    triggers: config.RELAY_PUBSUB_TRIGGERS,
+    table: hookTable,
+    daemons: () => held.rdServer,
+    report: (r) => client.emitRunReport(r),
+    limiter,
+    clock: systemClock,
+    log
+  })
+
   // Accept browser webchat dial-ins on /webchat (CP-minted token → rc/verify → bridge
   // onto the target daemon's rd/* socket).
   const browserServer = createRelayBrowserServer(server, {
@@ -530,6 +542,8 @@ async function main(): Promise<void> {
     log.info(`relay: ${sig} — shutting down`)
     if (mediaUsageTimer) clearInterval(mediaUsageTimer)
     reportMediaUsage()
+    // Before the daemon sockets close, so held messages go to another relay.
+    await pubsubIngress.stop()
     // Drop daemon, browser and desktop sockets with 1012 (they reconnect elsewhere), then stop the CP client and server.
     for (const ws of rdServer.wss.clients) ws.close(1012, 'relay restarting')
     for (const ws of browserServer.clients) ws.close(1012, 'relay restarting')
