@@ -27,6 +27,8 @@ jobs:
             run: pnpm --filter @agentconnect.md/daemon exec vitest run --shard=1/2
           - name: Daemon tests (2/2)
             run: pnpm --filter @agentconnect.md/daemon exec vitest run --shard=2/2
+          - name: Relay tests
+            run: pnpm --filter @agentconnect.md/relay test
     steps:
       - uses: actions/checkout@v7
         with:
@@ -63,6 +65,8 @@ jobs:
           - image: daemon
             file: docker/Dockerfile
             version_arg: DAEMON_VERSION
+          - image: relay
+            file: docker/Dockerfile
           - image: runtime-sandbox
             file: docker/runtime-sandbox.Dockerfile
             verify: runtime-sandbox-verify
